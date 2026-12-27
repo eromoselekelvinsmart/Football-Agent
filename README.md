@@ -61,7 +61,7 @@ football-agent/
 ├── mcp_server.py          starts the MCP server for an editor
 ├── requirements.txt
 ├── .env.example           copy to .env for your Highlightly key
-├── dashboard.py           step 4: Streamlit dashboard
+├── dashboard.py           the page where you and friends vote and comment
 ├── football_agent/
 │   ├── config.py          leagues, URLs, betting rules (the guardrails)
 │   ├── data.py            past results for the model, and the switch for upcoming matches
@@ -74,6 +74,12 @@ football-agent/
 │   ├── markets.py         odds → fair probability, EV, Kelly stakes, settling
 │   ├── review.py          the queue: propose, approve, edit, reject
 │   ├── desk.py            the review screen in your terminal
+│   ├── matchdata.py       starting XIs, minutes, xG, fouls, cards, referees (11footy dataset)
+│   ├── lineups.py         what a player or a back line changes, measured on past matches
+│   ├── matchup.py         one match with its lineups: likeliest result and best odds
+│   ├── referees.py        referee records, and did the cards fit the match?
+│   ├── angles.py          the main bets in a match, with reasons for and against
+│   ├── opinions.py        votes, comments and the poll (opinion, never mixed with the numbers)
 │   ├── server.py          MCP tools for AI
 │   ├── ledger.py          SQLite paper-trading ledger + performance summary
 │   ├── pipeline.py        fit → predict → find value → settle
@@ -108,6 +114,70 @@ python -m football_agent review
 python -m football_agent settle
 python -m football_agent summary
 ```
+
+### When the lineups come out
+
+```bash
+python -m football_agent lineup --league E0 --home Arsenal --away Ipswich
+python -m football_agent lineup --league E0 --home Arsenal --away Ipswich --out "Bukayo Saka, William Saliba"
+python -m football_agent lineup --league E0 --home Arsenal --away Ipswich --queue
+python -m football_agent player   --league E0 --team Arsenal --name Saka
+python -m football_agent backline --league E0 --team Arsenal
+```
+
+- `lineup` compares the match before and after the XIs. **MOST LIKELY** is the result with the best
+  chance. **BETTER ODDS** is where the price looks too high. They're different questions, and often have
+  different answers.
+- Official XIs come out 30 to 60 minutes before kick-off and need the Highlightly key. Without one,
+  type them in: `--home-xi "Name, Name, ..." --away-xi "..."`. Before that you see the usual XI, and
+  `--out` answers "what if he's injured?". `--queue` sends value picks to your review desk, and only
+  works with the real XIs.
+- `player` shows the team's xG when he starts, comes on or isn't used. `backline` shows what the team
+  concedes with each set of defenders. Few matches means mostly noise, so the forecast only counts a
+  part of these effects.
+
+**Does it work?** A little. Knowing the XIs made our own model better, but the odds just before kick-off
+already know them. See the results log in OBJECTIVES.md.
+
+### Referees and cards
+
+```bash
+python -m football_agent referee --league E0                                  # strictest first
+python -m football_agent referee --league E0 --name "Michael Oliver"
+python -m football_agent referee --league E0 --home Hull --away Leeds --name "John Brooks"
+python -m football_agent cards   --league E0 --home Brighton --away Brentford
+```
+
+`cards` asks whether a match's cards fit how rough it was, going by the fouls, and puts what people said
+beside it: the referee got it wrong (`ref_mistakes`), it wasn't rough enough for those cards
+(`too_many_cards`), or the cards fit (`cards_fit`). Ask your AI tool to look for match reports and save what
+they say, or add one yourself with `--say cards_fit --summary "..." --link https://...`. Every opinion needs
+a link. Opinions never change the numbers.
+
+The first use of a league downloads about 35 MB. The data is by
+[11footy](https://github.com/fm-devlab/11footy-dataset), CC BY-NC 4.0: free for non-commercial use, with credit.
+
+### Talk it over with friends
+
+```bash
+streamlit run dashboard.py                              # opens in your browser
+python -m football_agent talk --league E0 --team Arsenal   # the same thing in the terminal
+```
+
+Pick a match and you get the bets most people reach for, the ones they tend to skip, and
+same game parlays. Each has a reason to pick it and a reason not to, taken from the numbers.
+Which bets count as "popular" is a rule of thumb, not something we measured.
+
+Under each bet, people can say whether they'd pick it, why, and leave a comment. The poll counts
+how many share the same opinion and suggests a bet once three people have voted. It's always
+marked **Opinion based, not stat based**, and it never changes a chance, an EV or a stake.
+
+`settle` also checks old votes against the results. Reasons that keep being right (say, team news)
+count for more in the next suggestion, and the others count for less.
+
+**Friends on your Wi-Fi:** run `streamlit run dashboard.py --server.address 0.0.0.0` and send them
+the "Network URL" it prints. Only do that on a network you trust: there's no login, so anyone who
+opens the page can vote under any nickname. Don't put it on the internet like this.
 
 League codes: `E0` Premier League, `SP1` La Liga, `I1` Serie A, `D1`
 Bundesliga, `F1` Ligue 1 (any football-data.co.uk code works, e.g. `E1`

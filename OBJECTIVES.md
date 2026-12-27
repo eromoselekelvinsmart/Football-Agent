@@ -50,10 +50,17 @@ fewer bets to be trustworthy than ROI does.
 - [ ] Review desk in the browser, with the same rule: you decide
 - [ ] Who's better, the rules, the AI or you? Include the picks you rejected
 
+- [x] Talking points page: popular bets, overlooked bets and same game parlays, each with
+      a reason for and against, plus votes, comments and a poll (marked "opinion based")
+- [ ] Get three or more friends voting on a real matchday, then run `settle`
+- [ ] After a few hundred votes: do people's opinions beat the numbers? Log it either way
+
 ### Step 5: Make the model sharper (pick any, they're the fun part)
 - [ ] Tune half-life / shots weight / prior per league
-- [ ] Better xG data (Understat / FBref) instead of shots on target
-- [ ] Line-up and injury adjustments
+- [ ] Better xG data instead of shots on target (we now have xG from 11footy, the team model doesn't use it yet)
+- [x] Line-ups: `lineup`, `player` and `backline`
+- [x] Referees: fouls, cards, and public opinion beside the numbers
+- [ ] Your turn: run `lineup` on a real match an hour before kick-off, then again at kick-off. Did the odds move?
 - [ ] Bet at the *best* available odds, not the average
 - [ ] More markets: Asian handicap, BTTS
 - [ ] Probability calibration plots
@@ -67,6 +74,36 @@ fewer bets to be trustworthy than ROI does.
 ## 📒 Results log
 
 Newest first. Every experiment goes here, wins and losses.
+
+### 2026-12-27: Do lineups help? (big five leagues, 12,175 matches)
+
+Weights fitted on 2019-20 to 2023-24, then checked on 3,924 later matches (2024-25 to November 2026).
+1X2 log loss, lower is better:
+
+| Predictor | Log loss |
+|---|---|
+| Our team model | 0.9870 |
+| Our team model + lineups | 0.9845 |
+| Closing odds | **0.9652** |
+
+- **Lineups help our model a little:** 0.0024 better, give or take 0.0024. Nearly all of it came in 2024-25
+  (0.0056). In 2025-26 it was zero, and this season it's too early to tell. The Premier League gained most.
+- **The market already knows.** Added to closing odds, lineups improved nothing. So the only chance is the
+  short time between the lineups coming out and the odds moving, and we haven't tested that.
+- **No sign of profit.** With lineups, value picks at pre-match odds: 131 bets, ROI -13%, give or take 32%.
+  Far too few to say anything except that it isn't clearly good.
+- **Changing defenders costs goals, but not many.** Goals conceded against what the model expected, by how
+  many of the usual defenders were missing (31,398 team matches since 2017):
+  none -3%, one 0%, two +2%, three or more +4%.
+- **Old player data is fine:** seven weeks out of date, it kept about three quarters of the gain.
+
+### 2026-12-27: Do referees matter for cards? (3,826 matches, July 2024 to November 2026)
+
+- **Yes.** Adding the referee's record beat using the teams alone (Poisson deviance 1.187 against 1.213, a gap
+  of 0.026, give or take 0.010). In the fifth of matches with the most lenient referees, the teams pointed to
+  4.3 cards, we said 3.8 and there were 3.6.
+- It works in Italy and Spain. In the Premier League and France it made no difference.
+- We haven't tested whether the referee changes who wins, and we have no odds for card markets.
 
 ### 2026-12-27: Is the live data right? (4 to 20 December 2026, big five leagues)
 

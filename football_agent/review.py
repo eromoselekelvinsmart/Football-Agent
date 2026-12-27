@@ -110,11 +110,16 @@ def _queue(con: sqlite3.Connection, c: dict, source: str, stake: float, reasonin
 
 
 def propose(con: sqlite3.Connection, div: str, home: str, away: str, market: str, selection: str,
-            reasoning: str) -> dict:
-    """The AI's way in. It picks and explains; odds, EV and stake come from our own numbers."""
+            reasoning: str, candidates: pd.DataFrame | None = None) -> dict:
+    """The AI's way in. It picks and explains; odds, EV and stake come from our own numbers.
+
+    candidates replaces the usual scan, for example with numbers that know the lineups.
+    """
     if not reasoning.strip():
         raise ValueError("Give a reason, so the person reviewing has something to judge.")
-    c = _find(pipeline.scan([div], ledger.bankroll(con)), home, away, market, selection)
+    if candidates is None:
+        candidates = pipeline.scan([div], ledger.bankroll(con))
+    c = _find(candidates, home, away, market, selection)
     if not c["value"] or c["stake"] <= 0:
         raise ValueError(f"Not a value pick: EV is {c['ev']:+.1%} at odds {c['odds']}. The rules need EV of at "
                          f"least {config.MIN_EDGE:.0%} and odds up to {config.MAX_ODDS:g}.")
@@ -123,13 +128,17 @@ def propose(con: sqlite3.Connection, div: str, home: str, away: str, market: str
 
 def propose_by_rules(con: sqlite3.Connection, divs: list[str]) -> tuple[list[dict], list[str]]:
     """Queue every value pick, no AI involved. Returns (queued, reasons for skipping)."""
+    return queue_value(con, pipeline.scan(divs, ledger.bankroll(con)), "Passes the value rules.")
+
+
+def queue_value(con: sqlite3.Connection, cands: pd.DataFrame, reasoning: str) -> tuple[list[dict], list[str]]:
+    """Queue the candidates that pass the value rules, for a person to decide."""
     queued, skipped = [], []
-    cands = pipeline.scan(divs, ledger.bankroll(con))
     if cands.empty:
         return queued, skipped
     for _, c in cands[cands["value"] & (cands["stake"] > 0)].sort_values("ev", ascending=False).iterrows():
         try:
-            queued.append(get(con, _queue(con, c.to_dict(), "rules", c["stake"], "Passes the value rules.")))
+            queued.append(get(con, _queue(con, c.to_dict(), "rules", c["stake"], reasoning)))
         except ValueError as exc:
             skipped.append(f"{c['home']} v {c['away']} {c['market']} {c['selection']}: {exc}")
     return queued, skipped

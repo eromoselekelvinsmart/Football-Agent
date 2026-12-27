@@ -3,11 +3,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from contextlib import closing
 
 import pandas as pd
 
-from . import backtest, config, desk, ledger, live, pipeline, review
+from . import angles, backtest, config, desk, ledger, lineups, live, matchup, opinions, pipeline, referees, review
 
 
 def main() -> None:
@@ -19,6 +20,8 @@ def main() -> None:
     b.add_argument("--season", default=config.previous_season(config.season_code()))
     b.add_argument("--market-weight", type=float, default=config.MARKET_WEIGHT)
     b.add_argument("--min-edge", type=float, default=config.MIN_EDGE)
+
+    b.add_argument("--lineups", action="store_true", help="test whether knowing the XIs helps, instead of betting")
 
     r = sub.add_parser("ratings", help="show current team ratings for a league")
     r.add_argument("--league", default="E0")
@@ -33,6 +36,38 @@ def main() -> None:
                         ("propose", "queue every value pick for you to review (rules only, no AI)")]:
         s = sub.add_parser(name, help=help_)
         s.add_argument("--leagues", nargs="+", default=list(config.LEAGUES))
+
+    t = sub.add_parser("talk", help="the main bets in a team's next match: why, why not, and what people think")
+    t.add_argument("--league", default="E0")
+    t.add_argument("--team", required=True)
+    lu = sub.add_parser("lineup", help="one match with the lineups: likeliest result and best odds")
+    lu.add_argument("--league", required=True)
+    lu.add_argument("--home", required=True)
+    lu.add_argument("--away", required=True)
+    lu.add_argument("--out", type=_names, default=[], help='what if these players miss it? "Name, Name"')
+    lu.add_argument("--home-xi", type=_names, help='the 11 starters, "Name, Name, ..." (no Highlightly key needed)')
+    lu.add_argument("--away-xi", type=_names)
+    lu.add_argument("--queue", action="store_true", help="queue the value picks for you to review (needs the real XIs)")
+    pl = sub.add_parser("player", help="the team's xG when a player starts, comes on or doesn't play")
+    pl.add_argument("--league", required=True)
+    pl.add_argument("--team", required=True)
+    pl.add_argument("--name", required=True)
+    bl = sub.add_parser("backline", help="what a team concedes with each set of defenders")
+    bl.add_argument("--league", required=True)
+    bl.add_argument("--team", required=True)
+    rf = sub.add_parser("referee", help="a referee's fouls and cards, or every referee in a league")
+    rf.add_argument("--league", required=True)
+    rf.add_argument("--name")
+    rf.add_argument("--home", help="with --away: cards to expect in this match")
+    rf.add_argument("--away")
+    cd = sub.add_parser("cards", help="did a match's cards fit how it was played, and what did people say?")
+    cd.add_argument("--league", required=True)
+    cd.add_argument("--home", required=True)
+    cd.add_argument("--away", required=True)
+    cd.add_argument("--date", help="YYYY-MM-DD, default: the latest meeting")
+    cd.add_argument("--say", choices=list(referees.VIEWS), help="add an opinion (with --summary and --link)")
+    cd.add_argument("--summary", default="")
+    cd.add_argument("--link", default="")
 
     sub.add_parser("pending", help="picks waiting for your decision")
     sub.add_parser("review", help="YOU: go through waiting picks one by one")
@@ -71,13 +106,97 @@ def main() -> None:
         raise SystemExit(f"{exc}") from exc
 
 
+def _names(raw: str) -> list[str]:
+    return [n.strip() for n in raw.split(",") if n.strip()]
+
+
+def _change(x: float | None) -> str:
+    return "" if x is None else f"{x:+.0%}"
+
+
+def _print_player(a: argparse.Namespace) -> None:
+    d, _, rows, _ = matchup.state(a.league)
+    team = matchup.known_team(d, a.team)
+    who = lineups.squad(d, team)
+    p = lineups.find_player(a.name, who)
+    if p is None:
+        raise ValueError(f"No single {team} player called \"{a.name}\". Lately: {', '.join(sorted(who.values()))}")
+    r = lineups.player_report(d, rows, team, p)
+    print(f"{who[p]}, {team}\n\n{'':<12}{'matches':>8}{'team xG':>9}{'vs exp.':>9}{'conceded':>10}{'vs exp.':>9}{'his xG+xA/90':>14}")
+    for role, s in r["by_role"].items():
+        own = "" if s["own_xg_xa_per90"] is None else s["own_xg_xa_per90"]
+        print(f"{role:<12}{s['matches']:>8}{s['team_xg'] or '':>9}{_change(s['team_xg_vs_expected']):>9}"
+              f"{s['conceded_xg'] or '':>10}{_change(s['conceded_vs_expected']):>9}{own:>14}")
+    for label, s in r["on_pitch"].items():
+        print(f"{label + ' the pitch':<14}{s['minutes']} min: team xG {s['xg_per90']} per 90, conceded {s['conceded_xg_per90']}")
+    print(f"\nCautious estimate, sharing credit with the others who start: when he does, team xG {r['model_effect_scored']:+.1%}, "
+          f"conceded {r['model_effect_conceded']:+.1%}.\n\"vs exp.\" allows for how good the opponents were. "
+          "Rows with few matches are mostly noise.")
+
+
+def _print_referee(a: argparse.Namespace) -> None:
+    if a.home and a.away:
+        f = referees.forecast(a.league, a.home, a.away, a.name)
+        print(f"{f['home']} v {f['away']}, referee: {f['referee'] or 'not given'}")
+        print(f"  from the teams alone: {f['fouls_teams_only']} fouls, {f['cards_teams_only']} cards")
+        if f["referee"]:
+            print(f"  with this referee:    {f['fouls']} fouls, {f['cards']} cards")
+        print("  chance of more than  " + "   ".join(f"{k}: {v:.0%}" for k, v in f["chance_of_more_cards_than"].items()))
+    elif a.home or a.away:
+        raise ValueError("Give both --home and --away.")
+    elif a.name:
+        r = referees.report(a.league, a.name)
+        print(f"{r['referee']}: {r['matches']} matches\n"
+              f"  fouls {r['fouls_per_game']} a game (league {r['league_fouls_per_game']}), cards {r['cards_per_game']} "
+              f"(league {r['league_cards_per_game']}), reds {r['reds_per_game']}, one card every {r['fouls_per_card']} fouls\n"
+              f"  against an average referee in the same games: cards {r['cards_vs_average_referee']:+.0%}, "
+              f"fouls {r['fouls_vs_average_referee']:+.0%}")
+        for v, n in r["verdicts"].items():
+            print(f"  {n:>3} x {v}")
+        for g in r["recent"]:
+            print(f"  {g['date']}  {g['home']} {g['score']} {g['away']}: {g['fouls']} fouls, {g['cards']} cards. {g['verdict']}")
+    else:
+        print(referees.table(a.league).to_string(index=False))
+
+
+def _print_cards(a: argparse.Namespace) -> None:
+    with closing(ledger.connect()) as con:
+        if a.say:
+            desk.require_person()
+            r = referees.add_opinion(con, a.league, a.home, a.away, a.say, a.summary, a.link, "human", a.date)
+        else:
+            r = referees.compare(con, a.league, a.home, a.away, a.date)
+    print(f"{r['date']}  {r['home']} {r['score']} {r['away']}, referee {r['referee'] or 'unknown'}\n"
+          f"  THE NUMBERS     {r['fouls']} fouls, {r['cards']} cards ({r['reds']} red). For that many fouls you'd expect about "
+          f"{r['cards_expected_for_those_fouls']}.\n                  {r['verdict'].capitalize()}.")
+    for o in r["opinions"] or [None]:
+        print("  PUBLIC OPINION  " + (f"{referees.VIEWS[o['view']]}: {o['summary']} ({o['source_url']})" if o else "none saved yet"))
+    print(f"  TOGETHER        {r['together']}")
+
+
 def _score_line(m: dict) -> str:
     minute = f" {m['minute']}'" if m["minute"] else ""
     return f"{m['kickoff_uk']}  {m['home']} {m['score'] or 'v'} {m['away']}  ({m['status']}{minute})"
 
 
+def _talk(r: dict) -> None:
+    print(f"{r['match']}, {r['date']}")
+    for group, title in [("popular", "Popular bets"), ("overlooked", "Overlooked bets"), ("parlay", "Same game parlays")]:
+        print(f"\n{title.upper()}")
+        for b in (b for b in r["from_the_numbers"] if b["group"] == group):
+            print(f"  {b['label']}: {b['chance']:.0%} chance, worth it only above {b['fair_odds']:.2f}"
+                  + (f" (now {b['odds']:.2f})" if b["odds"] else ""))
+            print(f"    Why:     {b['why']}\n    Why not: {b['risk']}")
+            if v := r["opinions"]["votes"].get(b["bet"]):
+                print(f"    [{opinions.WARNING}] {v['pick']} would pick it, {v['avoid']} would avoid it")
+    print(f"\nPOLL [{opinions.WARNING}]\n  {r['opinions']['note']}\n  Vote and comment: streamlit run dashboard.py")
+
+
 def _run(a: argparse.Namespace) -> None:
     if a.cmd == "backtest":
+        if a.lineups:
+            backtest.run_lineups(a.league, a.season)
+            return
         backtest.run(a.league, a.season, a.market_weight, a.min_edge)
     elif a.cmd == "ratings":
         print(pipeline.ratings_for(a.league).table().round(2).to_string())
@@ -106,6 +225,27 @@ def _run(a: argparse.Namespace) -> None:
             print(desk.describe(p))
         for line in skipped:
             print(f"skipped {line}")
+    elif a.cmd == "talk":
+        with closing(opinions.connect()) as con:
+            _talk(opinions.report(con, angles.find(a.league, a.team)))
+    elif a.cmd == "lineup":
+        with closing(review.connect()) as con:
+            r = matchup.report(a.league, a.home, a.away, a.home_xi, a.away_xi, a.out, ledger.bankroll(con))
+            print(matchup.describe(r))
+            if a.queue:
+                for p in matchup.queue(con, r):
+                    print(f"\nQueued for review:\n{desk.describe(p)}")
+    elif a.cmd == "player":
+        _print_player(a)
+    elif a.cmd == "backline":
+        d, _, rows, _ = matchup.state(a.league)
+        lines = lineups.back_line_report(d, rows, matchup.known_team(d, a.team))
+        print(pd.DataFrame(lines).to_string(index=False))
+        print("conceded_vs_expected allows for the opponents: -0.10 = 10% less than expected. Few matches = mostly noise.")
+    elif a.cmd == "referee":
+        _print_referee(a)
+    elif a.cmd == "cards":
+        _print_cards(a)
     elif a.cmd == "pending":
         with closing(review.connect()) as con:
             picks = review.pending(con)
@@ -131,10 +271,13 @@ def _run(a: argparse.Namespace) -> None:
         server.run(http=a.http, port=a.port)
     elif a.cmd == "settle":
         print(f"Settled {pipeline.settle()} bets.")
+        with closing(opinions.connect()) as con:
+            print(f"Checked {opinions.settle(con)} opinions against the results.")
     elif a.cmd == "summary":
         with closing(review.connect()) as con:
             print(json.dumps({**ledger.summary(con), "by_source": review.scoreboard(con)}, indent=2))
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(errors="replace")  # an accented name must not crash an old Windows terminal
     main()

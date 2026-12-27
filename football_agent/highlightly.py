@@ -54,6 +54,33 @@ def scores(div: str, day: datetime | None = None) -> list[dict]:
     return sorted(out, key=lambda m: m["kickoff_uk"])
 
 
+def match_on(div: str, team: str, day: datetime | None = None) -> dict | None:
+    """The match a team plays on one UK day (default today), from scores()."""
+    return next((m for m in scores(div, day) if team in (m["home"], m["away"])), None)
+
+
+def lineup(match: dict) -> dict | None:
+    """The official XIs for a match from scores(): {"home": [(name, position)], "away": [...]}.
+
+    None until both clubs have announced, usually 30 to 60 minutes before kick-off.
+    """
+    found = _get(f"/lineups/{match['match_id']}", max_age=120)
+    found = (found[0] if found else {}) if isinstance(found, list) else found
+    out = {}
+    for side in ("home", "away"):
+        rows = (found.get(f"{side}Team") or {}).get("initialLineup") or []
+        out[side] = [(p["name"], str(p.get("position", "")).lower()) for row in rows for p in row]
+    return out if all(len(xi) == 11 for xi in out.values()) else None
+
+
+def referee(match: dict) -> str | None:
+    """Who referees a match from scores(), or None if it isn't listed."""
+    found = _get(f"/matches/{match['match_id']}", max_age=3600)
+    found = (found[0] if found else {}) if isinstance(found, list) else found
+    name = (found.get("referee") or {}).get("name") or ""
+    return " ".join(reversed([w.strip() for w in name.split(",", 1)])) or None  # "Oliver, Michael"
+
+
 def stats(match: dict) -> dict:
     """Shots, possession and so on for a match from scores(): {name: [home, away]}."""
     done = match["status"].startswith("finished")

@@ -22,7 +22,8 @@ def tool_names():
 
 def test_ai_has_no_way_to_decide():
     assert tool_names() == {"upcoming_picks", "predict_match", "team_form", "live_scores", "match_stats", "propose_pick", "pending_picks",
-                            "ledger_summary"}
+                            "talking_points", "ledger_summary", "lineup_report", "player_effect", "back_lines", "referee_report", "card_forecast",
+                            "card_verdict", "save_card_opinion"}
 
 
 def test_every_tool_answers(league):
@@ -30,6 +31,8 @@ def test_every_tool_answers(league):
     assert not picks.is_error and "T9" in picks.content[0].text
     assert not call("predict_match", league="E0", home="T9", away="T0").is_error
     assert len(call("team_form", league="E0", team="T9", last_n=3).structured_content["result"]) == 3
+    talk = json.loads(call("talking_points", league="E0", team="T9").content[0].text)
+    assert len(talk["from_the_numbers"]) == 14 and talk["opinions"]["warning"] == "Opinion based, not stat based"
     done = call("propose_pick", league="E0", home="T9", away="T0", market="1X2", selection="H", reasoning="Strong.")
     assert json.loads(done.content[0].text)["status"] == "pending"
     assert len(call("pending_picks").structured_content["result"]) == 1

@@ -47,22 +47,7 @@ class TeamRatings:
         return score_matrix(lh, la, self.rho)
 
     def predict(self, home: str, away: str) -> dict:
-        lh, la = self.expected_goals(home, away)
-        m = score_matrix(lh, la, self.rho)
-        goals = np.add.outer(np.arange(MAX_GOALS + 1), np.arange(MAX_GOALS + 1))
-        top = np.dstack(np.unravel_index(np.argsort(m.ravel())[::-1][:3], m.shape))[0]
-        return {
-            "home": home,
-            "away": away,
-            "xg_home": round(lh, 2),
-            "xg_away": round(la, 2),
-            "p_home": float(np.tril(m, -1).sum()),
-            "p_draw": float(np.trace(m)),
-            "p_away": float(np.triu(m, 1).sum()),
-            "p_over": float(m[goals > 2.5].sum()),
-            "p_under": float(m[goals < 2.5].sum()),
-            "likely_scores": [f"{i}-{j} ({m[i, j]:.0%})" for i, j in top],
-        }
+        return {"home": home, "away": away, **outcome_probs(*self.expected_goals(home, away), self.rho)}
 
     def table(self) -> pd.DataFrame:
         """Team ratings, best first. Net > 1 means better than an average side."""
@@ -91,6 +76,23 @@ def score_matrix(lh: float, la: float, rho: float) -> np.ndarray:
     m[1, 1] *= 1 - rho
     m = np.clip(m, 0, None)
     return m / m.sum()
+
+
+def outcome_probs(lh: float, la: float, rho: float) -> dict:
+    """Every probability we use, from the two sides' expected goals."""
+    m = score_matrix(lh, la, rho)
+    goals = np.add.outer(np.arange(MAX_GOALS + 1), np.arange(MAX_GOALS + 1))
+    top = np.dstack(np.unravel_index(np.argsort(m.ravel())[::-1][:3], m.shape))[0]
+    return {
+        "xg_home": round(lh, 2),
+        "xg_away": round(la, 2),
+        "p_home": float(np.tril(m, -1).sum()),
+        "p_draw": float(np.trace(m)),
+        "p_away": float(np.triu(m, 1).sum()),
+        "p_over": float(m[goals > 2.5].sum()),
+        "p_under": float(m[goals < 2.5].sum()),
+        "likely_scores": [f"{i}-{j} ({m[i, j]:.0%})" for i, j in top],
+    }
 
 
 def fit(
@@ -190,4 +192,4 @@ def log_loss(p: dict, hg: int, ag: int) -> float:
     return -log(max(p[key], 1e-9))
 
 
-__all__ = ["TeamRatings", "fit", "score_matrix", "log_loss"]
+__all__ = ["TeamRatings", "fit", "score_matrix", "outcome_probs", "log_loss"]
