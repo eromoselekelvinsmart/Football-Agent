@@ -55,7 +55,9 @@ def evaluate(match: pd.Series | dict, pred: dict, bankroll: float,
     out = []
     for market, sels in MARKETS.items():
         odds = [_num(match.get(col)) for _, _, col, _ in sels]
-        fair = fair_probs(odds)
+        # Live odds include a fee, so they come with a middle price that is a cleaner guess at the truth.
+        mids = [_num(match.get(col.replace("odds_", "mid_"))) for _, _, col, _ in sels]
+        fair = fair_probs(odds) and (fair_probs(mids) or fair_probs(odds))
         if fair is None:
             continue
         for (sel, pkey, ocol, ccol), o, f in zip(sels, odds, fair):

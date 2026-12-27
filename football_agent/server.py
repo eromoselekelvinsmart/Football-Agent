@@ -15,7 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import config, data, ledger, pipeline, review
+from . import config, data, ledger, live, pipeline, review
 
 READ = ToolAnnotations(read_only_hint=True)
 League = Annotated[str, Field(description="Division code: " + ", ".join(f"{k} = {v}" for k, v in config.LEAGUES.items()))]
@@ -78,6 +78,27 @@ def team_form(league: League, team: str, last_n: Annotated[int, Field(ge=1, le=3
     if games.empty:
         raise ToolError(f"Unknown team: {team}. Known teams: {', '.join(sorted(set(df['home'])))}")
     return _records(games.tail(last_n)[::-1][["date", "home", "away", "hg", "ag", "hst", "ast"]])
+
+
+@mcp.tool(annotations=READ)
+def live_scores(league: League) -> list[dict]:
+    """Today's matches in a league with the live score, minute and status."""
+    try:
+        return live.scores(league)
+    except (RuntimeError, ValueError) as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@mcp.tool(annotations=READ)
+def match_stats(league: League, team: str) -> dict:
+    """Live stats (shots, possession and so on) for the match a team is playing today.
+
+    Uses the person's 100 free requests a day, so ask for the matches that matter.
+    """
+    try:
+        return live.match_stats(league, team)
+    except (RuntimeError, ValueError) as exc:
+        raise ToolError(str(exc)) from exc
 
 
 @mcp.tool(annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False))

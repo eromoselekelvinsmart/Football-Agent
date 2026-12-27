@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS bets (
     status        TEXT NOT NULL DEFAULT 'open',   -- open / won / lost
     score         TEXT,
     pnl           REAL,
-    closing_odds  REAL,
+    closing_odds  REAL,                           -- bookmakers, or Polymarket's middle price
     clv           REAL,                           -- odds / closing_odds - 1
     reasoning     TEXT,
     UNIQUE (book, match_date, home, away, market, selection)
@@ -79,7 +79,7 @@ def place(con: sqlite3.Connection, *, book: str, match_date, div: str, home: str
 def settle_from_results(con: sqlite3.Connection, results: pd.DataFrame, book: str = "live") -> int:
     """Settle open bets using finished matches (and record closing odds/CLV)."""
     open_bets = pd.read_sql("SELECT * FROM bets WHERE status='open' AND book=?", con, params=(book,))
-    if open_bets.empty:
+    if open_bets.empty or results.empty:
         return 0
     res = results.copy()
     res["match_date"] = res["date"].dt.date.astype(str)

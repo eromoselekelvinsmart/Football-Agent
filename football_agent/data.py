@@ -1,8 +1,9 @@
-"""Download and tidy match data from football-data.co.uk (free, no API key).
+"""Past matches from football-data.co.uk (free, no API key), and the upcoming ones.
 
 Every season file has results, shots and odds from many bookmakers, both at
 the time of publishing ("opening") and just before kick-off ("closing").
-`fixtures.csv` has the upcoming matches with current odds.
+The model learns from these files. Upcoming matches and their odds come live from
+Polymarket (polymarket.py) unless ODDS_SOURCE is set to "csv".
 """
 from __future__ import annotations
 
@@ -15,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import config
+from . import config, polymarket
 
 USER_AGENT = "football-agent/0.1 (paper-trading research)"
 
@@ -121,7 +122,11 @@ def recent_seasons(n: int = 3, current: str | None = None) -> list[str]:
 
 
 def load_fixtures(divs: list[str] | None = None, refresh: bool = False) -> pd.DataFrame:
-    """Upcoming matches with current odds (football-data.co.uk/fixtures.csv)."""
+    """Upcoming matches with current odds: live, or from football-data.co.uk/fixtures.csv."""
+    if config.ODDS_SOURCE == "polymarket":
+        return polymarket.fixtures(divs or list(polymarket.SERIES))
+    if config.ODDS_SOURCE != "csv":
+        raise ValueError(f"ODDS_SOURCE must be polymarket or csv, not {config.ODDS_SOURCE!r}.")
     dest = config.DATA_DIR / "raw" / "fixtures.csv"
     path = _download(config.FIXTURES_URL, dest, 0 if refresh else 3)
     df = tidy(_read_csv(path))

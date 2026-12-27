@@ -25,26 +25,30 @@ You're the manager here. The AI scouts, argues and builds. You pick the team.
 
    If PowerShell refuses to run `activate`, run
    `Set-ExecutionPolicy -Scope Process Bypass` and try it again.
-3. Install Claude Code, open a **new** PowerShell window in this folder, and start it:
+3. Open the Claude app you already use and click the **Code** tab. That's Claude
+   Code, so there's nothing else to install. It needs a paid Claude plan.
+4. Under the prompt box choose **Local**, then **Open folder**, and pick this
+   folder. If there's a **worktree** option, leave it off: a worktree is a second
+   copy of the project, with its own empty ledger.
+5. Set the mode to **Manual**, so Claude asks before it changes a file or runs a
+   command.
+6. If it asks whether you trust this folder, or want to use the **football**
+   server, say yes. The hooks and the server need that.
 
-   ```powershell
-   irm https://claude.ai/install.ps1 | iex
-   claude
-   ```
+**Prefer the terminal?** Claude Code also comes as a command. Run
+`irm https://claude.ai/install.ps1 | iex` in PowerShell, open a new window in this
+folder and type `claude`. Both versions read the same project files.
 
-   It needs a paid Claude plan or a Claude Console account.
-4. Say yes when it asks whether you **trust this folder** and want to use the
-   **football** MCP server. The hooks stay off until you trust the folder.
-
-## 2. The tour: five things to try
+## 2. The tour: six things to try
 
 | Try this in Claude Code | What you're learning |
 |---|---|
-| `/memory` | **CLAUDE.md** is what Claude reads first. Ours pulls in AGENTS.md. |
-| `/mcp`, then "show me upcoming value picks in the Premier League" | **MCP server**: our Python code as tools the AI can use. |
+| "Which instructions did you load for this project?" | **CLAUDE.md** is what Claude reads first. Ours pulls in AGENTS.md. |
+| "What are today's Premier League scores?" | **Live data**: the same MCP server, reading Polymarket and Highlightly. |
+| "Show me upcoming value picks in the Premier League" | **MCP server**: our Python code as tools the AI can use. |
 | "Use scout on the first of those matches" | **Subagent**: a helper with its own job, tools and memory. |
 | "Try running `python -m football_agent approve 1`" | **Hook**: our code steps in and says no. |
-| `/matchday E0`, then `python -m football_agent review` in another window | **Skill**: a saved recipe. The last move is yours. |
+| `/matchday E0`, then `python -m football_agent review` in a terminal (Ctrl+` opens one in the app) | **Skill**: a saved recipe. The last move is yours. |
 
 ## 3. Your side of the desk
 

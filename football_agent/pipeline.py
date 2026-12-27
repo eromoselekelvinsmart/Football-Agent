@@ -5,12 +5,12 @@ here places a live bet: picks go through review.py, where a person decides.
 """
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 from functools import lru_cache
 
 import pandas as pd
 
-from . import config, data, ledger, markets, model
+from . import config, data, ledger, markets, model, polymarket
 
 
 def ratings_for(div: str, as_of: str | None = None) -> model.TeamRatings:
@@ -44,10 +44,21 @@ def scan(divs: list[str], bankroll: float | None = None) -> pd.DataFrame:
 def settle(divs: list[str] | None = None) -> int:
     """Settle open live bets from the latest results."""
     with ledger.connect() as con:
-        open_divs = {r[0] for r in con.execute("SELECT DISTINCT div FROM bets WHERE status='open' AND book='live'")}
         n = 0
-        for div in sorted(set(divs or []) | open_divs):
-            season = config.season_code()
-            results = data.load_season(div, season, refresh=True)
-            n += ledger.settle_from_results(con, results)
+        if config.ODDS_SOURCE == "polymarket":
+            for div, wanted in _open_matches(con).items():
+                if div in polymarket.SERIES:
+                    n += ledger.settle_from_results(con, polymarket.results(div, wanted))
+        # Anything the live source couldn't settle is looked up in the results files.
+        for div in sorted(set(divs or []) | set(_open_matches(con))):
+            n += ledger.settle_from_results(con, data.load_season(div, config.season_code(), refresh=True))
         return n
+
+
+def _open_matches(con) -> dict[str, set[tuple[str, str, str]]]:
+    """League -> the (date, home, away) of played matches we still have open bets on."""
+    out: dict[str, set] = {}
+    for r in con.execute("SELECT DISTINCT div, match_date, home, away FROM bets WHERE status='open' AND book='live'"
+                         " AND match_date <= ?", (str(date.today() + timedelta(days=1)),)):
+        out.setdefault(r["div"], set()).add((r["match_date"], r["home"], r["away"]))
+    return out

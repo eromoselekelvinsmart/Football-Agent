@@ -7,7 +7,7 @@ from contextlib import closing
 
 import pandas as pd
 
-from . import backtest, config, desk, ledger, pipeline, review
+from . import backtest, config, desk, ledger, live, pipeline, review
 
 
 def main() -> None:
@@ -22,6 +22,12 @@ def main() -> None:
 
     r = sub.add_parser("ratings", help="show current team ratings for a league")
     r.add_argument("--league", default="E0")
+
+    lv = sub.add_parser("live", help="today's scores, as they happen")
+    lv.add_argument("--leagues", nargs="+", default=list(config.LEAGUES))
+    ms = sub.add_parser("stats", help="live stats for the match a team is playing today")
+    ms.add_argument("--league", default="E0")
+    ms.add_argument("--team", required=True)
 
     for name, help_ in [("scan", "show value picks in upcoming fixtures"),
                         ("propose", "queue every value pick for you to review (rules only, no AI)")]:
@@ -65,11 +71,26 @@ def main() -> None:
         raise SystemExit(f"{exc}") from exc
 
 
+def _score_line(m: dict) -> str:
+    minute = f" {m['minute']}'" if m["minute"] else ""
+    return f"{m['kickoff_uk']}  {m['home']} {m['score'] or 'v'} {m['away']}  ({m['status']}{minute})"
+
+
 def _run(a: argparse.Namespace) -> None:
     if a.cmd == "backtest":
         backtest.run(a.league, a.season, a.market_weight, a.min_edge)
     elif a.cmd == "ratings":
         print(pipeline.ratings_for(a.league).table().round(2).to_string())
+    elif a.cmd == "live":
+        for div in a.leagues:
+            print(config.LEAGUES.get(div, div))
+            for m in live.scores(div):
+                print("  " + _score_line(m))
+    elif a.cmd == "stats":
+        m = live.match_stats(a.league, a.team)
+        print(_score_line(m))
+        for name, (h, w) in m["stats"].items():
+            print(f"  {name:<28}{h!s:>8}{w!s:>8}")
     elif a.cmd == "scan":
         df = pipeline.scan(a.leagues)
         if df.empty:

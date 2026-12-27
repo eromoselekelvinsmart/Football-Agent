@@ -21,7 +21,7 @@ def tool_names():
 
 
 def test_ai_has_no_way_to_decide():
-    assert tool_names() == {"upcoming_picks", "predict_match", "team_form", "propose_pick", "pending_picks",
+    assert tool_names() == {"upcoming_picks", "predict_match", "team_form", "live_scores", "match_stats", "propose_pick", "pending_picks",
                             "ledger_summary"}
 
 

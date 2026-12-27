@@ -30,6 +30,8 @@ fewer bets to be trustworthy than ROI does.
 ### Step 2: Run it live, this season ⬅️ now
 - [x] Choose our leagues: the big five (E0, SP1, I1, D1, F1)
 - [x] Human desk: AI and rules only propose, you approve, edit, reject or add
+- [x] Live odds and scores from Polymarket, live stats from Highlightly
+- [ ] Add your free Highlightly key to `.env` and try `stats` during a match
 - [ ] Set up on your computer and run `scan` on this week's fixtures from your machine
 - [ ] Approve your first live paper bets and settle them after the weekend
 - [ ] Sanity-check a few predictions by eye ("does this look right?")
@@ -65,6 +67,15 @@ fewer bets to be trustworthy than ROI does.
 ## 📒 Results log
 
 Newest first. Every experiment goes here, wins and losses.
+
+### 2026-12-27: Is the live data right? (4 to 20 December 2026, big five leagues)
+
+- Final scores: 133 of 134 Polymarket matches could be compared with football-data.co.uk.
+  All 133 scores matched.
+- Closing odds: spot-checked on 4 matches, close to the bookmaker average and usually
+  a little higher, because the bookmaker's margin isn't in them.
+- The backtests below used bookmaker odds, so they say nothing yet about how the
+  model does against Polymarket. The paper bets will.
 
 ### 2026-12-20: First backtests (2024-25 + 2025-26, big five leagues, ~3,500 matches)
 

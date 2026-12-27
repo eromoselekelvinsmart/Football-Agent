@@ -34,6 +34,7 @@ def league(tmp_path, monkeypatch):
                 "Avg>2.5": 1.9, "Avg<2.5": 1.9}
 
     pd.DataFrame([fixture(2, "T9", "T0"), fixture(0, "T8", "T1", "00:00")]).to_csv(tmp_path / "fixtures.csv", index=False)
+    monkeypatch.setattr(config, "ODDS_SOURCE", "csv")
     monkeypatch.setattr(config, "SEASON_URL", tmp_path.as_uri() + "/{season}/{div}.csv")
     monkeypatch.setattr(config, "FIXTURES_URL", (tmp_path / "fixtures.csv").as_uri())
     monkeypatch.setattr(config, "DATA_DIR", tmp_path / "data")

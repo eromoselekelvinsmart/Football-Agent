@@ -16,14 +16,31 @@ LEAGUES = {
 }
 
 ROOT = Path(os.environ.get("FOOTBALL_AGENT_HOME", Path(__file__).resolve().parent.parent))
+
+
+def _load_env_file(path: Path) -> None:
+    """Read NAME=value lines from .env, where your keys live. Real environment variables win."""
+    if path.exists():
+        for line in path.read_text(encoding="utf-8-sig").splitlines():
+            name, eq, value = line.partition("=")
+            if eq and not name.strip().startswith("#"):
+                os.environ.setdefault(name.strip(), value.strip().strip("\"'"))
+
+
+_load_env_file(ROOT / ".env")
+
 DATA_DIR = ROOT / "data"
 DB_PATH = Path(os.environ.get("FOOTBALL_AGENT_DB", DATA_DIR / "ledger.sqlite"))
 
-# Where results + odds come from. {season} is like "2627", {div} like "E0".
+# Live data. "polymarket" gives live odds and settles bets; "csv" goes back to football-data.co.uk's weekly file.
+ODDS_SOURCE = os.environ.get("ODDS_SOURCE", "polymarket")
+HIGHLIGHTLY_KEY = os.environ.get("HIGHLIGHTLY_KEY", "")  # live scores and stats; keep it in .env, never in code
+
+# Where past results + odds come from: the model learns from these. {season} is like "2627", {div} like "E0".
 SEASON_URL = os.environ.get(
     "FD_SEASON_URL", "https://www.football-data.co.uk/mmz4281/{season}/{div}.csv"
 )
-# Upcoming fixtures with bookmaker odds for the main European leagues.
+# Only used when ODDS_SOURCE is "csv": upcoming fixtures with bookmaker odds for the main European leagues.
 FIXTURES_URL = os.environ.get("FD_FIXTURES_URL", "https://www.football-data.co.uk/fixtures.csv")
 
 # Paper-trading rules. These are the guardrails: the agent cannot break them.
