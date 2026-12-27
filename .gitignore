@@ -1,0 +1,8 @@
+data/
+__pycache__/
+.venv/
+*.sqlite
+.env
+.claude/.tests_passed
+.claude/settings.local.json
+.pytest_cache/

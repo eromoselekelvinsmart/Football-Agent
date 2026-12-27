@@ -1,0 +1,7 @@
+pandas>=2.2
+numpy>=1.26
+mcp>=2.4,<3         # the MCP server
+tzdata             # kick-off times on Windows
+anthropic>=2.0     # step 4: our own agent
+streamlit>=1.40    # step 4: the dashboard
+pytest>=8

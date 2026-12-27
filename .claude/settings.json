@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__football__upcoming_picks",
+      "mcp__football__predict_match",
+      "mcp__football__team_form",
+      "mcp__football__pending_picks",
+      "mcp__football__ledger_summary"
+    ],
+    "deny": ["Read(./.env)"]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/session_start.py"], "timeout": 15 }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Shell|Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "python", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/human_only.py"], "timeout": 10 }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python", "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/run_tests.py"], "timeout": 120 }
+        ]
+      }
+    ]
+  }
+}
