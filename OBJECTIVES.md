@@ -59,6 +59,9 @@ fewer bets to be trustworthy than ROI does.
 - [ ] Tune half-life / shots weight / prior per league
 - [ ] Better xG data instead of shots on target (we now have xG from 11footy, the team model doesn't use it yet)
 - [x] Line-ups: `lineup`, `player` and `backline`
+- [x] Past meetings and the last 10 matches, by lineup and without odds: `history`
+- [x] Player diary: lineups and xG every 10 matches, kept per manager after the season: `diary`
+- [ ] Does a player's record under the current manager predict better than his overall record? Test it, log it
 - [x] Referees: fouls, cards, and public opinion beside the numbers
 - [ ] Your turn: run `lineup` on a real match an hour before kick-off, then again at kick-off. Did the odds move?
 - [ ] Bet at the *best* available odds, not the average
@@ -96,6 +99,21 @@ Weights fitted on 2019-20 to 2023-24, then checked on 3,924 later matches (2024-
   many of the usual defenders were missing (31,398 team matches since 2017):
   none -3%, one 0%, two +2%, three or more +4%.
 - **Old player data is fine:** seven weeks out of date, it kept about three quarters of the gain.
+
+### 2026-12-27: Do past meetings and the last 10 matches help? (12,175 matches)
+
+Added to the team model with lineups, fitted up to 2023-24, checked on 3,924 later matches. Change in 1X2 log
+loss, below zero is better:
+
+| Added | Check seasons |
+|---|---|
+| Last 10 matches | -0.0002, give or take 0.0003 |
+| Last 10, counting similar XIs more | -0.0001, give or take 0.0003 |
+| Past meetings | +0.0003, give or take 0.0003 |
+| Past meetings, counting similar XIs more | +0.0002, give or take 0.0003 |
+
+**No.** The team ratings already contain those matches, and two teams rarely meet with the same players twice. So
+`history` shows them as background and the forecast ignores them.
 
 ### 2026-12-27: Do referees matter for cards? (3,826 matches, July 2024 to November 2026)
 

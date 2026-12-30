@@ -1,0 +1,26 @@
+# Who managed whom, where Wikidata has a gap or a mistake. These rows win over Wikidata.
+# Dates are first and last day (YYYY-MM-DD). Leave "to" empty for a manager still in the job.
+# Spell teams as in football_agent/teams.py. Each row's source is on the line above it.
+team,manager,from,to
+# https://www.athletic-club.eus/en/news/2022/06/30/ernesto-valverde-appointed-athletic-club-head-coach
+Ath Bilbao,Ernesto Valverde,2022-06-30,2026-05-31
+# https://www.washingtontimes.com/news/2024/jan/20/cadiz-fires-coach-sergio-gonzalez-afte-writethru-1/
+Cadiz,Sergio González,2022-01-11,2024-01-20
+# https://wtop.com/sports/2023/01/last-place-cremonese-hires-ballardini-as-coach/
+Cremonese,Davide Ballardini,2023-01-15,2023-09-18
+# https://www.bundesliga.com/en/2bundesliga/news/elversberg-new-head-coach-vincent-wagner-horst-steffen-successor-32573
+Elversberg,Vincent Wagner,2025-07-01,
+# https://www.espn.com/soccer/story/_/id/48814292/jose-mourinho-real-madrid-coach-alvaro-arbeloa
+Real Madrid,Álvaro Arbeloa,2026-01-13,2026-05-31
+# https://www.realmadrid.com/en-US/news/club/latest-news/comunicado-oficial-mourinho-11-06-2026
+Real Madrid,José Mourinho,2026-06-11,
+# https://sport.sky.it/calciomercato/2024/03/19/salernitana-colantuono-allenatore-news
+Salernitana,Stefano Colantuono,2024-03-19,2024-06-30
+# https://www.legaseriea.it/en/semplici-is-the-new-spezia-coach
+Spezia,Leonardo Semplici,2023-02-23,2023-06-30
+# https://en.wikipedia.org/wiki/Michael_Wimmer
+Stuttgart,Michael Wimmer,2022-10-11,2022-12-04
+# https://www.laliga.com/en-GB/news/alvaro-rubio-sustituye-a-diego-cocca-al-frente-del-real-valladolid
+Valladolid,Álvaro Rubio,2025-02-17,2025-05-31
+# https://ansa.it/english/news/2022/10/13/soccer-bocchetti-takes-over-at-verona_7239d386-9721-4f67-9e44-71f76ebe5c99.html
+Verona,Salvatore Bocchetti,2022-10-13,2022-12-02

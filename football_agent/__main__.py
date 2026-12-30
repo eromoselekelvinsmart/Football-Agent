@@ -8,7 +8,7 @@ from contextlib import closing
 
 import pandas as pd
 
-from . import angles, backtest, config, desk, ledger, lineups, live, matchup, opinions, pipeline, referees, review
+from . import angles, backtest, config, desk, diary, history, ledger, lineups, live, matchup, opinions, pipeline, referees, review
 
 
 def main() -> None:
@@ -48,10 +48,21 @@ def main() -> None:
     lu.add_argument("--home-xi", type=_names, help='the 11 starters, "Name, Name, ..." (no Highlightly key needed)')
     lu.add_argument("--away-xi", type=_names)
     lu.add_argument("--queue", action="store_true", help="queue the value picks for you to review (needs the real XIs)")
+    hi = sub.add_parser("history", help="past meetings and both teams' last 10, compared with today's XIs (no odds)")
+    hi.add_argument("--league", required=True)
+    hi.add_argument("--home", required=True)
+    hi.add_argument("--away", required=True)
+    hi.add_argument("--out", type=_names, default=[])
+    hi.add_argument("--home-xi", type=_names)
+    hi.add_argument("--away-xi", type=_names)
     pl = sub.add_parser("player", help="the team's xG when a player starts, comes on or doesn't play")
     pl.add_argument("--league", required=True)
     pl.add_argument("--team", required=True)
     pl.add_argument("--name", required=True)
+    di = sub.add_parser("diary", help="store lineups, minutes and xG every 10 matches, and players' records per manager")
+    di.add_argument("--leagues", nargs="+", default=list(config.LEAGUES), help="which leagues to bring up to date")
+    di.add_argument("--team", help="show this team (give one league)")
+    di.add_argument("--player", help="with --team: only this player")
     bl = sub.add_parser("backline", help="what a team concedes with each set of defenders")
     bl.add_argument("--league", required=True)
     bl.add_argument("--team", required=True)
@@ -112,6 +123,38 @@ def _names(raw: str) -> list[str]:
 
 def _change(x: float | None) -> str:
     return "" if x is None else f"{x:+.0%}"
+
+
+def _print_diary(a) -> None:
+    if a.player and not a.team:
+        raise ValueError("--player needs --team.")
+    if a.team and len(a.leagues) != 1:
+        raise ValueError("--team needs one league, for example --leagues E0.")
+    with closing(diary.connect()) as con:
+        for div in a.leagues:
+            r = diary.update(con, div)
+            print(f"{config.LEAGUES.get(div, div)}: {r['matches']} matches this season, {r['blocks']} full blocks of {diary.BLOCK}. "
+                  f"Seasons kept as manager records: {', '.join(r['closed']) or 'none yet'}.")
+            if r["waiting"]:
+                print(f"  Not closed yet, some matches are still missing: {', '.join(r['waiting'])}")
+            if r["no_manager"]:
+                print(f"  Manager unknown for some matches of: {', '.join(f'{t} {s}' for t, s in r['no_manager'])}. "
+                      "You can add them to managers.csv.")
+        if not a.team:
+            return
+        r = diary.show(con, a.leagues[0], a.team, a.player)
+    short = {"matches": "games", "team_xg_started": "team_xg", "conceded_xg_started": "conceded_xg"}
+    for (season, n), b in r["blocks"].groupby(["season", "block"]):
+        print(f"\n{r['team']} {season}, matches {(n - 1) * diary.BLOCK + 1} to {n * diary.BLOCK} ({b['first_date'].min()} to {b['last_date'].max()})")
+        cols = ["player", "position", "manager", "matches", "starts", "minutes", "xg", "xa", "team_xg_started", "conceded_xg_started"]
+        print(b[cols].rename(columns=short).round(2).to_string(index=False))
+    if r["blocks"].empty:
+        print(f"\nNo full block of {diary.BLOCK} matches this season yet.")
+    for m, g in r["by_manager"].groupby("manager", sort=False):
+        print(f"\n{r['team']} under {m} ({g['first_date'].min()} to {g['last_date'].max()})")
+        cols = ["player", "position", "matches", "starts", "minutes", "xg", "xa", "xg_xa_per90", "team_xg_started", "conceded_xg_started"]
+        print(g.sort_values("minutes", ascending=False)[cols].rename(columns=short).to_string(index=False))
+    print("\nteam_xg and conceded_xg are per match, when the player started. A player's own xg leaves out penalties. Few games = mostly noise.")
 
 
 def _print_player(a: argparse.Namespace) -> None:
@@ -235,8 +278,12 @@ def _run(a: argparse.Namespace) -> None:
             if a.queue:
                 for p in matchup.queue(con, r):
                     print(f"\nQueued for review:\n{desk.describe(p)}")
+    elif a.cmd == "history":
+        print(history.describe(history.report(a.league, a.home, a.away, a.home_xi, a.away_xi, a.out)))
     elif a.cmd == "player":
         _print_player(a)
+    elif a.cmd == "diary":
+        _print_diary(a)
     elif a.cmd == "backline":
         d, _, rows, _ = matchup.state(a.league)
         lines = lineups.back_line_report(d, rows, matchup.known_team(d, a.team))

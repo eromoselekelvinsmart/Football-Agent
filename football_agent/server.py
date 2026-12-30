@@ -15,7 +15,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import angles, config, data, ledger, lineups, live, matchup, opinions, pipeline, referees, review
+from . import angles, config, data, diary, history, ledger, lineups, live, matchup, opinions, pipeline, referees, review
 
 READ = ToolAnnotations(read_only_hint=True)
 League = Annotated[str, Field(description="Division code: " + ", ".join(f"{k} = {v}" for k, v in config.LEAGUES.items()))]
@@ -139,6 +139,18 @@ def lineup_report(league: League, home: str, away: str, home_xi: XI = None, away
 
 
 @mcp.tool(annotations=READ)
+def match_history(league: League, home: str, away: str, home_xi: XI = None, away_xi: XI = None,
+                  players_out: list[str] | None = None) -> dict:
+    """The two teams' past meetings and last 10 matches: who started, what happened, what was most likely by xG,
+    and how close each XI is to today's. Uses no odds. Background for a person: it doesn't change the forecast.
+    """
+    try:
+        return history.report(league, home, away, home_xi, away_xi, players_out or [])
+    except (RuntimeError, ValueError) as exc:
+        raise ToolError(str(exc)) from exc
+
+
+@mcp.tool(annotations=READ)
 def player_effect(league: League, team: str, player: str) -> dict:
     """The team's xG for and against when a player starts, comes on or isn't used, and what the model believes."""
     try:
@@ -151,6 +163,22 @@ def player_effect(league: League, team: str, player: str) -> dict:
         return {"player": squad[p], "team": team, **lineups.player_report(d, rows, team, p)}
     except (RuntimeError, ValueError) as exc:
         raise ToolError(str(exc)) from exc
+
+
+@mcp.tool(annotations=READ)
+def player_diary(league: League, team: str, player: str | None = None) -> dict:
+    """What players did in each block of 10 matches this season, and under each manager over several seasons.
+
+    team_xg_started and conceded_xg_started are per match when the player started. Background for a person: it
+    doesn't change the forecast, and a few matches is mostly noise. A player's own xg leaves out penalties. Reads the stored diary; the person fills it with
+    `python -m football_agent diary`.
+    """
+    try:
+        with closing(diary.connect()) as con:
+            r = diary.show(con, league, team, player)
+    except (RuntimeError, ValueError) as exc:
+        raise ToolError(str(exc)) from exc
+    return {"team": r["team"], "blocks": _records(r["blocks"]), "by_manager": _records(r["by_manager"])}
 
 
 @mcp.tool(annotations=READ)

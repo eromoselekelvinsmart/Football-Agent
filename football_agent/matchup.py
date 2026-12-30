@@ -72,20 +72,11 @@ def _ids(names: list, squad: dict, hist: lineups.History, side: str) -> tuple[li
     return ids, unknown
 
 
-def report(div: str, home: str, away: str, home_xi: list[str] | None = None, away_xi: list[str] | None = None,
-           out: list[str] = (), bankroll: float = config.STARTING_BANKROLL) -> dict:
-    """The match with and without lineup knowledge.
-
-    XIs come from, in order: the ones passed in, the official ones on Highlightly (with a key, on
-    match day), or each side's usual XI without the players named in `out`.
-    """
+def choose_xis(div: str, home: str, away: str, home_xi: list[str] | None = None, away_xi: list[str] | None = None,
+               out: list[str] = ()) -> dict:
+    """Which 22 players to look at, and where that came from. See report() for the order."""
     d, hist, rows, effects = state(div)
     home, away = known_team(d, home), known_team(d, away)
-    ratings = pipeline.ratings_for(div)
-    known = sorted(set(ratings.attack) & set(hist.past))
-    for team in (home, away):
-        if team not in known:
-            raise ValueError(f"Unknown team: {team}. Known teams: {', '.join(known)}")
     if home == away:
         raise ValueError("Pick two different teams.")
     if (home_xi is None) != (away_xi is None):
@@ -124,7 +115,25 @@ def report(div: str, home: str, away: str, home_xi: list[str] | None = None, awa
         xis = {side: usual_xi(hist, team, day, absent) for side, team in (("home", home), ("away", away))}
         if out:
             source = "usual, without " + ", ".join(out)
+    return {"home": home, "away": away, "source": source, "xis": xis, "unknown": unknown, "names": squads["home"] | squads["away"]}
 
+
+def report(div: str, home: str, away: str, home_xi: list[str] | None = None, away_xi: list[str] | None = None,
+           out: list[str] = (), bankroll: float = config.STARTING_BANKROLL,
+           with_odds: bool = True) -> dict:
+    """The match with and without lineup knowledge.
+
+    XIs come from, in order: the ones passed in, the official ones on Highlightly (with a key, on
+    match day), or each side's usual XI without the players named in `out`.
+    """
+    d, hist, rows, effects = state(div)
+    chosen = choose_xis(div, home, away, home_xi, away_xi, out)
+    home, away, source, xis, unknown = (chosen[k] for k in ("home", "away", "source", "xis", "unknown"))
+    ratings = pipeline.ratings_for(div)
+    for team in (home, away):
+        if team not in ratings.attack:
+            raise ValueError(f"No recent results for {team}, so there is nothing to predict from.")
+    day = lineups._day(date.today())
     f = {side: hist.features(team, xis[side], day) for side, team in (("home", home), ("away", away))}
     if not all(f.values()):
         raise ValueError("Not enough past lineups for one of these teams.")
@@ -139,10 +148,10 @@ def report(div: str, home: str, away: str, home_xi: list[str] | None = None, awa
     after = {"home": home, "away": away, **model.outcome_probs(lh * up[0], la * up[1], ratings.rho)}
     before = {"home": home, "away": away, **model.outcome_probs(lh, la, ratings.rho)}
 
-    names_of = squads["home"] | squads["away"]
+    names_of = chosen["names"]
     changes = {side: _changes(hist, team, xis[side], day, effects, names_of)
                for side, team in (("home", home), ("away", away))} if source != "usual" else {"home": [], "away": []}
-    picks = _picks(div, home, away, after, bankroll)
+    picks = _picks(div, home, away, after, bankroll) if with_odds else pd.DataFrame()
     return {"league": div, "home": home, "away": away, "lineups": source,
             "xi": {s: [names_of.get(p, str(p).split(":")[-1]) for p in xi] for s, xi in xis.items()},
             "not_recognised": unknown, "before": before, "after": after,

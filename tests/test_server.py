@@ -22,7 +22,7 @@ def tool_names():
 
 def test_ai_has_no_way_to_decide():
     assert tool_names() == {"upcoming_picks", "predict_match", "team_form", "live_scores", "match_stats", "propose_pick", "pending_picks",
-                            "talking_points", "ledger_summary", "lineup_report", "player_effect", "back_lines", "referee_report", "card_forecast",
+                            "talking_points", "ledger_summary", "lineup_report", "match_history", "player_effect", "player_diary", "back_lines", "referee_report", "card_forecast",
                             "card_verdict", "save_card_opinion"}
 
 

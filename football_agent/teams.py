@@ -24,7 +24,7 @@ SPELLINGS = {
     "Alaves": ["deportivo alaves"], "Almeria": [], "Ath Bilbao": ["athletic", "athletic bilbao"],
     "Ath Madrid": ["atletico madrid", "atletico de madrid"], "Barcelona": [], "Betis": ["real betis", "real betis balompie"],
     "Cadiz": [], "Celta": ["celta vigo", "celta de vigo"], "Elche": [], "Espanol": ["espanyol", "espanyol de barcelona"],
-    "Getafe": [], "Girona": [], "Granada": [], "La Coruna": ["deportivo a coruna", "deportivo la coruna"],
+    "Getafe": [], "Girona": [], "Granada": [], "La Coruna": ["deportivo", "deportivo a coruna", "deportivo la coruna", "deportivo de la coruna"],
     "Las Palmas": [], "Leganes": [], "Levante": [], "Malaga": [], "Mallorca": [], "Osasuna": [], "Oviedo": ["real oviedo"],
     "Real Madrid": [], "Santander": ["real racing", "racing santander"], "Sevilla": [],
     "Sociedad": ["real sociedad", "real sociedad de futbol"], "Valencia": [], "Valladolid": ["real valladolid"],
@@ -33,16 +33,16 @@ SPELLINGS = {
     "Atalanta": [], "Bologna": [], "Cagliari": [], "Como": [], "Cremonese": [], "Empoli": [], "Fiorentina": [],
     "Frosinone": [], "Genoa": [], "Inter": ["internazionale", "internazionale milano", "inter milan"], "Juventus": [],
     "Lazio": [], "Lecce": [], "Milan": [], "Monza": [], "Napoli": [], "Parma": [], "Pisa": [], "Roma": [],
-    "Salernitana": [], "Sassuolo": [], "Torino": [], "Udinese": [], "Venezia": [], "Verona": ["hellas verona"],
+    "Salernitana": [], "Sampdoria": [], "Sassuolo": [], "Spezia": [], "Torino": [], "Udinese": [], "Venezia": [], "Verona": ["hellas verona"],
     # Germany
     "Augsburg": [], "Bayern Munich": ["bayern munchen"], "Bochum": [], "Darmstadt": [],
     "Dortmund": ["borussia dortmund"], "Ein Frankfurt": ["eintracht frankfurt"], "Elversberg": [], "FC Koln": ["cologne"],
-    "Freiburg": [], "Hamburg": ["hamburger"], "Heidenheim": [], "Hoffenheim": [], "Holstein Kiel": [],
+    "Freiburg": [], "Hamburg": ["hamburger"], "Heidenheim": [], "Hertha": ["hertha berlin", "hertha bsc"], "Hoffenheim": [], "Holstein Kiel": [],
     "Leverkusen": ["bayer leverkusen"], "M'gladbach": ["borussia monchengladbach", "monchengladbach"], "Mainz": [],
     "Paderborn": [], "RB Leipzig": ["leipzig"], "Schalke 04": [], "St Pauli": [], "Stuttgart": [], "Union Berlin": [],
     "Werder Bremen": [], "Wolfsburg": [],
     # France
-    "Angers": [], "Auxerre": [], "Brest": ["stade brestois"], "Clermont": ["clermont foot"], "Le Havre": [],
+    "Ajaccio": [], "Angers": [], "Auxerre": [], "Brest": ["stade brestois"], "Clermont": ["clermont foot"], "Le Havre": [],
     "Le Mans": [], "Lens": ["racing de lens"], "Lille": [], "Lorient": [], "Lyon": ["olympique lyonnais"],
     "Marseille": ["olympique de marseille", "olympique marseille"], "Metz": [], "Monaco": [], "Montpellier": [], "Nantes": [],
     "Nice": [], "Paris FC": [], "Paris SG": ["paris saint germain"], "Reims": ["stade de reims"],
@@ -54,7 +54,7 @@ CLUB_WORDS = {"fc", "afc", "cf", "ac", "acf", "as", "ss", "ssc", "us", "bc", "cf
 
 
 def _simple(name: str) -> str:
-    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower().replace("'", "")
+    plain = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode().lower().replace("'", "").replace(".", "")
     words = [w for w in re.findall(r"[a-z]+", plain) if w not in CLUB_WORDS]
     return " ".join(words)
 

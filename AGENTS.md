@@ -33,8 +33,11 @@ python -m football_agent pending                       what's waiting for a deci
   (scores, stats), `live.py` picks between them. New team? Add it to `teams.py`.
 - `review.py` is the approval queue, `desk.py` is the screen the person sees
 - `matchdata.py` has lineups, xG, cards and referees; `lineups.py` measures players
-  and back lines, `matchup.py` turns today's XIs into a forecast, `referees.py`
-  judges cards. `lineups.WEIGHTS` was fitted on seasons up to 2023-24: don't tune
+  and back lines, `matchup.py` turns today's XIs into a forecast, `history.py`
+  shows past meetings and the last 10 matches without odds (background only: it
+  must not change a forecast, we tested that), `diary.py` stores players' 10-match
+  blocks and their records per manager (background only too), `managers.py` knows who
+  was in charge (never guess: unknown stays unknown), `referees.py` judges cards. `lineups.WEIGHTS` was fitted on seasons up to 2023-24: don't tune
   it on later ones, they're the check.
 - `angles.py` lists the main bets in a match with a reason for and against, from
   the numbers. `opinions.py` holds people's votes and comments; `dashboard.py`

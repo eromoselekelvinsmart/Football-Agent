@@ -77,6 +77,9 @@ football-agent/
 │   ├── matchdata.py       starting XIs, minutes, xG, fouls, cards, referees (11footy dataset)
 │   ├── lineups.py         what a player or a back line changes, measured on past matches
 │   ├── matchup.py         one match with its lineups: likeliest result and best odds
+│   ├── history.py         past meetings and the last 10 matches, by lineup, without odds
+│   ├── managers.py        who managed a team on a given day (Wikidata + your managers.csv)
+│   ├── diary.py           players' lineups, minutes and xG every 10 matches, and records per manager
 │   ├── referees.py        referee records, and did the cards fit the match?
 │   ├── angles.py          the main bets in a match, with reasons for and against
 │   ├── opinions.py        votes, comments and the poll (opinion, never mixed with the numbers)
@@ -86,6 +89,7 @@ football-agent/
 │   ├── backtest.py        walk-forward season replay
 │   ├── agent.py           step 4: our own Claude agent
 │   └── __main__.py        command line
+├── managers.csv           managers Wikidata is missing; add your own rows
 ├── tests/                 pytest
 └── data/                  downloaded CSVs + ledger.sqlite (git-ignored)
 ```
@@ -138,6 +142,43 @@ python -m football_agent backline --league E0 --team Arsenal
 
 **Does it work?** A little. Knowing the XIs made our own model better, but the odds just before kick-off
 already know them. See the results log in OBJECTIVES.md.
+
+### Only the football, no betting sites
+
+```bash
+python -m football_agent history --league E0 --home "Man United" --away Sunderland
+```
+
+For both teams: their past meetings in the league (up to 10, last five seasons) and their last 10 matches. Each shows
+the score, the xG, what was **most likely** with those chances, and how close that XI is to the one now. It ends with
+a forecast from results, shots and lineups, with no odds in it. `--out`, `--home-xi` and `--away-xi` work here too.
+
+Matches too new for the lineup data still show their score, with xG estimated from shots on target (marked `~`). With a
+Highlightly key it also looks up their lineups, at most 40 requests at a time, and keeps them.
+
+It's background for your decision. In our test, past meetings and recent form didn't improve the forecast, because the
+team ratings already contain them.
+
+### The player diary: every 10 matches, and under each manager
+
+```bash
+python -m football_agent diary                                              # bring all five leagues up to date
+python -m football_agent diary --leagues E0 --team "Man United"
+python -m football_agent diary --leagues E0 --team "Man United" --player "Bruno Fernandes"
+```
+
+- **During a season** it stores every lineup and every player's minutes, xG and xA. After each 10 league matches
+  of a team, they're added up in a block. A player's own xG leaves out penalties; the team's xG includes them.
+- **After a season** it keeps each player's record under each manager, then deletes that season's lineups and blocks.
+  This happens the first time you run `diary` once the new season has started (July) and the old one's
+  matches are in the data. It checks that the totals add up before it deletes anything.
+- Forgot to run it for a while? The next run catches up, as long as it's within five seasons.
+- Only the diary (`data/diary.sqlite`) is cleaned. The lineup download in `data/lineups/` keeps five seasons, because
+  the forecasts and `history` learn from them.
+- Managers come from [Wikidata](https://www.wikidata.org) (public domain). A match nobody is listed for says
+  "unknown". Know who it was? Add a row to `managers.csv`; your rows win.
+
+Like `history`, it's background and doesn't change the forecast.
 
 ### Referees and cards
 
